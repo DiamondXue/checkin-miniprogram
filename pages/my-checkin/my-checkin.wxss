@@ -256,6 +256,51 @@
   line-height: 80rpx;
 }
 
+/* 座位表入口 */
+.seat-entry-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 24rpx 32rpx 0;
+  padding: 28rpx 32rpx;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0,0,0,0.07);
+}
+
+.seat-entry-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.seat-entry-icon {
+  font-size: 40rpx;
+  margin-right: 20rpx;
+}
+
+.seat-entry-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.seat-entry-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 6rpx;
+}
+
+.seat-entry-desc {
+  font-size: 24rpx;
+  color: #6B7280;
+}
+
+.seat-entry-arrow {
+  font-size: 36rpx;
+  color: #9CA3AF;
+}
+
 .bottom-space {
   height: 60rpx;
 }

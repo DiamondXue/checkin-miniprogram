@@ -94,6 +94,9 @@
       <view class="manage-btn staff-btn" bindtap="toggleStaffPanel">
         <text>👥 管理参与人</text>
       </view>
+      <view class="manage-btn seat-manage-btn" wx:if="{{canEdit && activity.enableSeatMap}}" bindtap="toggleSeatPanel">
+        <text>🪑 座位表</text>
+      </view>
       <view class="manage-btn ticket-manage-btn" wx:if="{{canDelete}}" bindtap="toggleTicketPanel">
         <text>🎟️ 入场券</text>
       </view>
@@ -146,6 +149,39 @@
           </view>
         </view>
       </scroll-view>
+    </view>
+
+    <!-- 座位表管理面板 -->
+    <view class="staff-panel" wx:if="{{showSeatPanel && canEdit && activity.enableSeatMap}}">
+      <view class="panel-header">
+        <text class="panel-title">座位表管理</text>
+        <text class="panel-close" bindtap="toggleSeatPanel">✕</text>
+      </view>
+
+      <view class="seat-overview">
+        <text class="seat-overview-text">{{seatLayoutText}}</text>
+        <text class="seat-overview-count">已分配 {{assignedSeatCount}} / {{totalCount}} 人</text>
+      </view>
+
+      <text class="seat-import-tip">每行一位，格式「工号,台号」，可直接从 Excel 复制两列粘贴；台号范围 1–{{totalTables}}</text>
+      <textarea
+        class="seat-import-textarea"
+        placeholder="43334382, 3&#10;10000001, 5"
+        value="{{seatImportText}}"
+        bindinput="onSeatImportInput"
+        auto-height
+        maxlength="-1"
+      ></textarea>
+      <view class="seat-import-actions">
+        <button class="panel-add-btn" bindtap="doImportSeats" disabled="{{seatImporting}}">
+          {{seatImporting ? '导入中…' : '导入台号'}}
+        </button>
+      </view>
+
+      <view class="seat-view-entry" bindtap="goSeatMap">
+        <text>查看座位表</text>
+        <text class="seat-view-arrow">›</text>
+      </view>
     </view>
 
     <!-- 入场券管理面板 -->
@@ -334,6 +370,7 @@
             <text wx:if="{{item.dept}}" class="person-dept">{{item.dept}}</text>
           </view>
           <text class="person-phone">{{item.isTicket ? '入场券号' : '工号'}}：{{item.staffId}}</text>
+          <text wx:if="{{item.tableNo}}" class="person-seat">🪑 第 {{item.tableNo}} 桌</text>
           <text wx:if="{{item.checked}}" class="checked-time">✓ 已签到 {{item.checkedAt}}</text>
           <view wx:if="{{item.checked && item.signatureFileId}}" class="signature-link" bindtap="previewSignature" data-file-id="{{item.signatureFileId}}">
             <text>查看签名</text>

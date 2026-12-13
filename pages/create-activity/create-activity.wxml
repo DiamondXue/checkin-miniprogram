@@ -128,6 +128,35 @@
         </view>
       </view>
 
+      <!-- 座位表开关 -->
+      <view class="form-item">
+        <view class="toggle-row">
+          <view class="toggle-info">
+            <text class="form-label">显示座位表</text>
+            <text class="form-hint">开启后参与者可在签到页查看宴会厅座位图，并自动高亮本人台号</text>
+          </view>
+          <switch checked="{{enableSeatMap}}" bindchange="onSeatMapToggle" color="#4F46E5" />
+        </view>
+      </view>
+
+      <!-- 宴会厅布局（开启座位表时显示） -->
+      <block wx:if="{{enableSeatMap}}">
+        <view class="form-item form-row">
+          <view class="form-half">
+            <text class="form-label">每列桌数</text>
+            <input class="form-input" type="number" placeholder="如：6" value="{{seatTablesPerColumn}}" bindinput="onSeatTablesPerColumnInput" />
+          </view>
+          <view class="form-half">
+            <text class="form-label">列数</text>
+            <input class="form-input" type="number" placeholder="如：8" value="{{seatColumns}}" bindinput="onSeatColumnsInput" />
+          </view>
+        </view>
+        <view class="form-item">
+          <text class="form-hint">共 {{seatColumns * seatTablesPerColumn}} 桌（每列 {{seatTablesPerColumn}} 桌 × {{seatColumns}} 列），台号从左上角起按排横向连续编号</text>
+          <text class="form-hint">创建后可在活动详情页「座位表」中批量导入参与者台号</text>
+        </view>
+      </block>
+
       <!-- 信息安全模式开关 -->
       <view class="form-item">
         <view class="toggle-row">

@@ -366,6 +366,7 @@ exports.main = async (event) => {
       activityId: p.activityId,
       staffId: isTicket ? p.staffId : maskStaffId(p.staffId),
       isTicket,
+      tableNo: p.tableNo || null,
       checked: !!p.checked,
       checkedAt: p.checkedAt || '',
       confirmations,
@@ -561,6 +562,83 @@ exports.main = async (event) => {
       }
 
       return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  if (action === 'importSeatAssignments') {
+    // 批量导入参与者台号
+    // 参数：activityId, assignments: [{ staffId, tableNo }]
+    // 返回：{ success, updated, notFound: [staffId], invalid: [{staffId, tableNo}], errors: [] }
+    try {
+      const assignments = Array.isArray(event.assignments) ? event.assignments : [];
+      if (assignments.length === 0) return { success: false, error: '没有可导入的台号数据' };
+
+      const actRes = await db.collection('activities').doc(activityId).get();
+      const activity = actRes.data || {};
+      const layout = activity.seatLayout || {};
+      const columns = parseInt(layout.columns) || 0;
+      const tablesPerColumn = parseInt(layout.tablesPerColumn) || 0;
+      const totalTables = columns * tablesPerColumn;
+      if (totalTables <= 0) return { success: false, error: '该活动尚未设置宴会厅布局' };
+
+      const secure = !!activity.secureMode;
+      const invalid = [];
+      const validMap = {};
+      assignments.forEach(item => {
+        const staffId = String((item && item.staffId) || '').trim();
+        if (!staffId) return;
+        const tableNo = parseInt(item && item.tableNo);
+        if (!(tableNo >= 1 && tableNo <= totalTables)) {
+          invalid.push({ staffId: secure ? maskStaffId(staffId) : staffId, tableNo: (item && item.tableNo) || '' });
+          return;
+        }
+        // 同一工号多次出现时以最后一次为准
+        validMap[staffId] = tableNo;
+      });
+
+      const staffIds = Object.keys(validMap);
+      const results = { updated: 0, notFound: [], invalid, errors: [] };
+
+      const QUERY_BATCH = 20;
+      for (let i = 0; i < staffIds.length; i += QUERY_BATCH) {
+        const batch = staffIds.slice(i, i + QUERY_BATCH);
+
+        // 分页读取这批工号下的全部参与者记录（可能有重复记录，一并更新）
+        let records = [];
+        let skip = 0;
+        while (true) {
+          const { data } = await db.collection('participants')
+            .where({ activityId, staffId: _.in(batch) })
+            .skip(skip)
+            .limit(100)
+            .get();
+          records = records.concat(data);
+          if (data.length < 100) break;
+          skip += 100;
+        }
+
+        const found = new Set(records.map(p => p.staffId));
+        batch.forEach(sId => {
+          if (!found.has(sId)) results.notFound.push(secure ? maskStaffId(sId) : sId);
+        });
+
+        const WRITE_BATCH = 20;
+        for (let j = 0; j < records.length; j += WRITE_BATCH) {
+          await Promise.all(records.slice(j, j + WRITE_BATCH).map(p =>
+            db.collection('participants').doc(p._id).update({
+              data: { tableNo: validMap[p.staffId] },
+            }).then(() => {
+              results.updated++;
+            }).catch(err => {
+              results.errors.push({ staffId: secure ? maskStaffId(p.staffId) : p.staffId, error: err.message });
+            })
+          ));
+        }
+      }
+
+      return { success: true, ...results };
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -1075,6 +1153,7 @@ exports.main = async (event) => {
             name: record.name || '',
             dept: record.dept || '',
             isTicket: !!record.isTicket || /^[A-Z]\d{7}$/.test(record.staffId || ''),
+            tableNo: record.tableNo || null,
             checked: !!record.checked,
             checkedAt: record.checkedAt || '',
             confirmations,

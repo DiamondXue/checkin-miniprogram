@@ -20,6 +20,8 @@ Page({
     secureMode: false,
     maskedStaffId: '',
     gamePassed: false,
+    // 本人的台号（座位表）
+    myTableNo: null,
   },
 
   onLoad(options) {
@@ -93,6 +95,7 @@ Page({
       // 信息安全模式对所有角色生效，包括本人
       const secureMode = !!(pResult.result && pResult.result.secureMode) || !!activity.secureMode;
       const maskedStaffId = String(user.staffId || '').slice(-6);
+      const myTableNo = (myRecord && parseInt(myRecord.tableNo)) || null;
 
       // 格式化签到时间，如果没有则显示当前时间（兜底，使用中国标准时间）
       let myCheckedAt = myRecord ? (myRecord.checkedAt || '') : '';
@@ -109,6 +112,7 @@ Page({
         secureMode,
         maskedStaffId,
         gamePassed: this._isGamePassed(user),
+        myTableNo,
         loading: false,
       });
 

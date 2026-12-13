@@ -1,0 +1,210 @@
+.container {
+  min-height: 100vh;
+  background: #F3F4F6;
+}
+
+/* 加载中 */
+.loading-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 160rpx 0;
+}
+
+.loading-text {
+  font-size: 28rpx;
+  color: #9CA3AF;
+}
+
+/* 我的座位卡片 */
+.my-seat-card {
+  margin: 24rpx;
+  padding: 40rpx 32rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+  box-shadow: 0 8rpx 32rpx rgba(79, 70, 229, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.my-seat-label {
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 12rpx;
+}
+
+.my-seat-number {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 12rpx;
+}
+
+.my-seat-prefix {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.my-seat-no {
+  font-size: 84rpx;
+  font-weight: 800;
+  line-height: 1;
+  color: #FFFFFF;
+  margin: 0 10rpx;
+}
+
+.my-seat-sub {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.my-seat-empty {
+  background: linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%);
+  box-shadow: none;
+}
+
+.my-seat-empty-tip {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin-bottom: 12rpx;
+}
+
+/* 宴会厅座位图 */
+.hall-card {
+  background: #FFFFFF;
+  margin: 0 24rpx;
+  border-radius: 24rpx;
+  padding: 28rpx 24rpx 32rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0, 0, 0, 0.06);
+}
+
+.hall-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20rpx;
+  padding: 0 8rpx;
+}
+
+.hall-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.hall-tip {
+  font-size: 22rpx;
+  color: #9CA3AF;
+}
+
+.stage-bar {
+  background: #111827;
+  color: #FFFFFF;
+  border-radius: 12rpx;
+  text-align: center;
+  font-size: 24rpx;
+  letter-spacing: 8rpx;
+  padding: 14rpx 0;
+  margin-bottom: 24rpx;
+}
+
+.seat-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.seat-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.seat-row {
+  display: flex;
+  gap: 10rpx;
+}
+
+.seat-cell {
+  flex: 1;
+  min-width: 68rpx;
+  height: 76rpx;
+  box-sizing: border-box;
+  border-radius: 12rpx;
+  background: #F3F4F6;
+  border: 2rpx solid #E5E7EB;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.seat-cell-no {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #374151;
+  line-height: 1.1;
+}
+
+.seat-cell-tag {
+  font-size: 18rpx;
+  color: #9CA3AF;
+  line-height: 1.4;
+}
+
+.seat-cell-mine {
+  background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+  border-color: #4F46E5;
+  box-shadow: 0 6rpx 16rpx rgba(79, 70, 229, 0.35);
+}
+
+.seat-cell-mine .seat-cell-no {
+  color: #FFFFFF;
+}
+
+.seat-cell-mine .seat-cell-tag {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* 图例 */
+.hall-legend {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 24rpx;
+  padding: 0 8rpx;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.legend-dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 6rpx;
+  background: #F3F4F6;
+  border: 2rpx solid #E5E7EB;
+}
+
+.legend-dot-mine {
+  background: #4F46E5;
+  border-color: #4F46E5;
+}
+
+.legend-text {
+  font-size: 22rpx;
+  color: #6B7280;
+}
+
+.legend-count {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #9CA3AF;
+}
+
+.bottom-space {
+  height: 60rpx;
+}

@@ -1,0 +1,61 @@
+<!-- 参与者座位表 -->
+<view class="container">
+
+  <view wx:if="{{loading}}" class="loading-wrap">
+    <text class="loading-text">加载中…</text>
+  </view>
+
+  <block wx:if="{{!loading && activity}}">
+    <!-- 我的座位 -->
+    <view wx:if="{{!isPreview}}" class="my-seat-card {{hasTableNo ? '' : 'my-seat-empty'}}">
+      <text class="my-seat-label">{{hasTableNo ? '我的座位' : '台号未分配'}}</text>
+      <view wx:if="{{hasTableNo}}" class="my-seat-number">
+        <text class="my-seat-prefix">第</text>
+        <text class="my-seat-no">{{myTableNo}}</text>
+        <text class="my-seat-prefix">桌</text>
+      </view>
+      <text wx:else class="my-seat-empty-tip">暂未分配台号，请联系活动组织者</text>
+      <text class="my-seat-sub">{{seatLayoutText}}</text>
+    </view>
+
+    <!-- 宴会厅座位图 -->
+    <view class="hall-card">
+      <view class="hall-header">
+        <text class="hall-title">宴会厅座位图</text>
+        <text class="hall-tip">{{isPreview ? '活动座位分布' : '高亮为我的桌'}}</text>
+      </view>
+
+      <view class="stage-bar">舞 台</view>
+
+      <scroll-view scroll-x enable-flex class="seat-scroll">
+        <view class="seat-grid" style="min-width: {{columns * 78}}rpx">
+          <view class="seat-row" wx:for="{{gridRows}}" wx:key="key" wx:for-item="row">
+            <view
+              class="seat-cell {{cell.isMine ? 'seat-cell-mine' : ''}}"
+              wx:for="{{row.cells}}"
+              wx:key="tableNo"
+              wx:for-item="cell"
+            >
+              <text class="seat-cell-no">{{cell.tableNo}}</text>
+              <text class="seat-cell-tag">{{cell.isMine ? '我的' : '桌'}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="hall-legend">
+        <view class="legend-item">
+          <view class="legend-dot legend-dot-mine"></view>
+          <text class="legend-text">我的桌</text>
+        </view>
+        <view class="legend-item">
+          <view class="legend-dot"></view>
+          <text class="legend-text">其他桌</text>
+        </view>
+        <text class="legend-count">共 {{totalTables}} 桌</text>
+      </view>
+    </view>
+  </block>
+
+  <view class="bottom-space"></view>
+</view>

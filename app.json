@@ -9,7 +9,8 @@
     "pages/scan-confirm/scan-confirm",
     "pages/create-activity/create-activity",
     "pages/vote/vote",
-    "pages/vote-screen/vote-screen"
+    "pages/vote-screen/vote-screen",
+    "pages/seat-map/seat-map"
   ],
   "window": {
     "backgroundTextStyle": "dark",

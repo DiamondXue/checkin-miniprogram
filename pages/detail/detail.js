@@ -47,6 +47,13 @@ Page({
     voteData: null,        // { vote, votedCount, results }
     voteLoading: false,
     voteActing: false,
+    // 座位表管理
+    showSeatPanel: false,
+    seatImportText: '',
+    seatImporting: false,
+    seatLayoutText: '',
+    totalTables: 0,
+    assignedSeatCount: 0,
   },
 
   onLoad(options) {
@@ -138,6 +145,14 @@ Page({
         });
       }
 
+      // 座位表布局与分配进度（关闭座位表时仍保留布局配置）
+      const seatLayout = activity.seatLayout || {};
+      const seatColumns = parseInt(seatLayout.columns) || 8;
+      const seatTablesPerColumn = parseInt(seatLayout.tablesPerColumn) || 6;
+      const totalTables = seatColumns * seatTablesPerColumn;
+      const seatLayoutText = `${seatColumns} 列 × 每列 ${seatTablesPerColumn} 桌，共 ${totalTables} 桌`;
+      const assignedSeatCount = uniqueParticipants.filter(p => parseInt(p.tableNo) > 0).length;
+
       this.setData({
         activity,
         participants: uniqueParticipants,
@@ -156,6 +171,9 @@ Page({
         showStaffPanel: false,
         newStaffInput: '',
         addingStaff: false,
+        seatLayoutText,
+        totalTables,
+        assignedSeatCount,
         loading: false,
       });
 
@@ -658,6 +676,130 @@ Page({
           wx.showToast({ title: err.message || '重置失败', icon: 'none' });
         }
         this.setData({ voteActing: false });
+      },
+    });
+  },
+
+  // ===== 座位表管理 =====
+  toggleSeatPanel() {
+    this.setData({ showSeatPanel: !this.data.showSeatPanel });
+  },
+
+  goSeatMap() {
+    wx.navigateTo({ url: `/pages/seat-map/seat-map?id=${this.activityId}&preview=1` });
+  },
+
+  onSeatImportInput(e) {
+    this.setData({ seatImportText: e.detail.value });
+  },
+
+  // 解析导入文本：每行一位，格式「工号,台号」（支持逗号/空格/制表符分隔，兼容「台号,工号」顺序）
+  _parseSeatImport(text) {
+    const totalTables = this.data.totalTables || 0;
+    const byStaffId = {};
+    const invalidLines = [];
+
+    String(text || '').split(/\r?\n/).forEach((raw, index) => {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) return;
+      // 跳过 Excel 表头
+      if (line.includes('工号') && line.includes('台号')) return;
+
+      const tokens = line.split(/[,，;；\t\s]+/).filter(Boolean);
+      if (tokens.length < 2) {
+        invalidLines.push(index + 1);
+        return;
+      }
+
+      // 从后往前找可作为台号的列（1 ~ 总桌数），避免把 8 位工号误判为台号
+      let tableIndex = -1;
+      let tableNo = 0;
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        const n = parseInt(String(tokens[i]).replace(/[^\d]/g, ''));
+        if (!isNaN(n) && n >= 1 && n <= totalTables) {
+          tableIndex = i;
+          tableNo = n;
+          break;
+        }
+      }
+      if (tableIndex < 0) {
+        invalidLines.push(index + 1);
+        return;
+      }
+
+      const staffId = tokens.find((t, i) => i !== tableIndex);
+      if (!staffId) {
+        invalidLines.push(index + 1);
+        return;
+      }
+      byStaffId[staffId] = tableNo;
+    });
+
+    return {
+      assignments: Object.keys(byStaffId).map(staffId => ({ staffId, tableNo: byStaffId[staffId] })),
+      invalidLines,
+    };
+  },
+
+  doImportSeats() {
+    if (this.data.seatImporting) return;
+    if (this.data.totalTables <= 0) {
+      wx.showToast({ title: '请先在活动设置中配置座位表布局', icon: 'none' });
+      return;
+    }
+
+    const { assignments, invalidLines } = this._parseSeatImport(this.data.seatImportText);
+    if (assignments.length === 0) {
+      wx.showToast({ title: '未解析到有效数据，请检查格式', icon: 'none' });
+      return;
+    }
+
+    wx.showModal({
+      title: '导入台号',
+      content: `将导入 ${assignments.length} 人的台号${invalidLines.length > 0 ? `，跳过 ${invalidLines.length} 行格式错误` : ''}，确认导入？`,
+      success: async (res) => {
+        if (!res.confirm) return;
+
+        this.setData({ seatImporting: true });
+        wx.showLoading({ title: '导入中…', mask: true });
+
+        const total = { updated: 0, notFound: [], invalid: [], errors: [] };
+        try {
+          const BATCH = 50;
+          for (let i = 0; i < assignments.length; i += BATCH) {
+            const batch = assignments.slice(i, i + BATCH);
+            const result = await wx.cloud.callFunction({
+              name: 'createActivity',
+              data: { action: 'importSeatAssignments', activityId: this.activityId, assignments: batch },
+            });
+            if (!result.result.success) throw new Error(result.result.error);
+            total.updated += result.result.updated || 0;
+            total.notFound = total.notFound.concat(result.result.notFound || []);
+            total.invalid = total.invalid.concat(result.result.invalid || []);
+            total.errors = total.errors.concat(result.result.errors || []);
+          }
+
+          wx.hideLoading();
+          const parts = [`成功设置 ${total.updated} 人`];
+          if (total.notFound.length > 0) parts.push(`未找到 ${total.notFound.length} 人（不在本活动名单）`);
+          if (total.invalid.length > 0) parts.push(`台号无效 ${total.invalid.length} 条`);
+          if (total.errors.length > 0) parts.push(`写入失败 ${total.errors.length} 条`);
+          if (invalidLines.length > 0) parts.push(`格式错误 ${invalidLines.length} 行`);
+
+          wx.showModal({
+            title: '导入完成',
+            content: parts.join('\n'),
+            showCancel: false,
+            confirmText: '知道了',
+          });
+
+          this.setData({ seatImportText: '' });
+          await this.loadActivity();
+        } catch (err) {
+          wx.hideLoading();
+          wx.showToast({ title: err.message || '导入失败', icon: 'none' });
+        }
+        this.setData({ seatImporting: false });
       },
     });
   },

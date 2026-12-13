@@ -105,6 +105,22 @@
         </block>
       </view>
     </view>
+
+    <!-- 座位表入口 -->
+    <navigator
+      wx:if="{{activity.enableSeatMap}}"
+      class="seat-entry-card"
+      url="/pages/seat-map/seat-map?id={{activity._id}}"
+    >
+      <view class="seat-entry-left">
+        <text class="seat-entry-icon">🪑</text>
+        <view class="seat-entry-info">
+          <text class="seat-entry-title">座位表</text>
+          <text class="seat-entry-desc">{{myTableNo ? '我的座位：第 ' + myTableNo + ' 桌' : '查看宴会厅座位分布'}}</text>
+        </view>
+      </view>
+      <text class="seat-entry-arrow">›</text>
+    </navigator>
   </block>
 
   <view class="bottom-space"></view>

@@ -20,6 +20,11 @@ Page({
     requireSignature: false,
     // 签到时需要玩小游戏（仅对券号用户生效）
     requireGame: true,
+    // 座位表：开启后参与者可在签到页查看宴会厅座位并高亮本人台号
+    enableSeatMap: false,
+    // 宴会厅布局：列数 × 每列桌数（默认 8 列 × 每列 6 桌 = 48 桌）
+    seatColumns: 8,
+    seatTablesPerColumn: 6,
     // 信息安全模式：名单不显示姓名/部门，工号仅显示后6位
     secureMode: false,
     // 意向收集
@@ -88,6 +93,9 @@ Page({
         enableScanConfirm: act.enableScanConfirm !== false,
         requireSignature: !!act.requireSignature,
         requireGame: act.requireGame !== false,
+        enableSeatMap: !!act.enableSeatMap,
+        seatColumns: (act.seatLayout && act.seatLayout.columns) || 8,
+        seatTablesPerColumn: (act.seatLayout && act.seatLayout.tablesPerColumn) || 6,
         secureMode: !!act.secureMode,
         enableVote: !!(act.vote && act.vote.enabled),
         voteTitle: (act.vote && act.vote.title) || '',
@@ -179,6 +187,21 @@ Page({
   // 切换签到时小游戏开关
   onGameToggle() {
     this.setData({ requireGame: !this.data.requireGame });
+  },
+
+  // 切换座位表开关
+  onSeatMapToggle() {
+    this.setData({ enableSeatMap: !this.data.enableSeatMap });
+  },
+
+  onSeatColumnsInput(e) {
+    const val = parseInt(e.detail.value);
+    this.setData({ seatColumns: isNaN(val) ? 0 : val });
+  },
+
+  onSeatTablesPerColumnInput(e) {
+    const val = parseInt(e.detail.value);
+    this.setData({ seatTablesPerColumn: isNaN(val) ? 0 : val });
   },
 
   // 切换信息安全模式开关
@@ -333,6 +356,20 @@ Page({
       }
     }
 
+    // 座位表布局校验
+    if (this.data.enableSeatMap) {
+      const columns = parseInt(this.data.seatColumns);
+      const tablesPerColumn = parseInt(this.data.seatTablesPerColumn);
+      if (!(columns >= 1 && columns <= 30)) {
+        wx.showToast({ title: '列数需在 1~30 之间', icon: 'none' });
+        return;
+      }
+      if (!(tablesPerColumn >= 1 && tablesPerColumn <= 30)) {
+        wx.showToast({ title: '每列桌数需在 1~30 之间', icon: 'none' });
+        return;
+      }
+    }
+
     // 解析参与者工号
     const participantInput = this.data.participantInput.trim();
     const participantStaffIds = participantInput
@@ -360,6 +397,12 @@ Page({
     // 关闭位置签到时不保存经纬度
     const latitude = enableLocationCheck ? this.data.latitude : null;
     const longitude = enableLocationCheck ? this.data.longitude : null;
+
+    // 座位表布局（关闭座位表时保留配置，避免误关丢失）
+    const seatLayout = {
+      columns: parseInt(this.data.seatColumns) || 8,
+      tablesPerColumn: parseInt(this.data.seatTablesPerColumn) || 6,
+    };
 
     // 过滤掉空标签的确认项目，并计算余量初始值
     const validConfirmItems = (confirmItems || []).filter(item => item.label.trim());
@@ -403,6 +446,8 @@ Page({
           enableScanConfirm: !!enableScanConfirm,
           requireSignature: !!requireSignature,
           requireGame: !!requireGame,
+          enableSeatMap: !!this.data.enableSeatMap,
+          seatLayout,
           secureMode: !!secureMode,
           confirmItems: validConfirmItems,
           remainingCounts,
@@ -446,6 +491,8 @@ Page({
             enableScanConfirm: !!enableScanConfirm,
             requireSignature: !!requireSignature,
             requireGame: !!requireGame,
+            enableSeatMap: !!this.data.enableSeatMap,
+            seatLayout,
             secureMode: !!secureMode,
             confirmItems: validConfirmItems,
             remainingCounts,

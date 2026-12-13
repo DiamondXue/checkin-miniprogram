@@ -1000,3 +1000,79 @@
   border-radius: 999rpx;
   transition: width 0.3s;
 }
+
+/* ===== 座位表管理面板 ===== */
+.seat-overview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #EEF2FF;
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.seat-overview-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #4338CA;
+}
+
+.seat-overview-count {
+  font-size: 22rpx;
+  color: #6366F1;
+}
+
+.seat-import-tip {
+  display: block;
+  font-size: 22rpx;
+  color: #6B7280;
+  line-height: 1.6;
+  margin-bottom: 12rpx;
+}
+
+.seat-import-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 160rpx;
+  background: #F3F4F6;
+  border-radius: 12rpx;
+  padding: 16rpx;
+  font-size: 26rpx;
+  color: #111827;
+  line-height: 1.5;
+}
+
+.seat-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16rpx;
+}
+
+.seat-view-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.seat-view-entry text {
+  font-size: 26rpx;
+  color: #4F46E5;
+  font-weight: 600;
+}
+
+.seat-view-entry .seat-view-arrow {
+  color: #9CA3AF;
+  font-weight: 400;
+  font-size: 30rpx;
+}
+
+.person-seat {
+  display: block;
+  font-size: 22rpx;
+  color: #4F46E5;
+  margin-bottom: 6rpx;
+}
