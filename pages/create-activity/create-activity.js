@@ -18,6 +18,8 @@ Page({
     enableScanConfirm: true,
     // 电子签名
     requireSignature: false,
+    // 签到时需要玩小游戏（仅对券号用户生效）
+    requireGame: true,
     // 信息安全模式：名单不显示姓名/部门，工号仅显示后6位
     secureMode: false,
     // 意向收集
@@ -85,6 +87,7 @@ Page({
         participantInput: (act.participantStaffIds || []).join(', '),
         enableScanConfirm: act.enableScanConfirm !== false,
         requireSignature: !!act.requireSignature,
+        requireGame: act.requireGame !== false,
         secureMode: !!act.secureMode,
         enableVote: !!(act.vote && act.vote.enabled),
         voteTitle: (act.vote && act.vote.title) || '',
@@ -171,6 +174,11 @@ Page({
   // 切换电子签名开关
   onSignatureToggle() {
     this.setData({ requireSignature: !this.data.requireSignature });
+  },
+
+  // 切换签到时小游戏开关
+  onGameToggle() {
+    this.setData({ requireGame: !this.data.requireGame });
   },
 
   // 切换信息安全模式开关
@@ -348,7 +356,7 @@ Page({
 
     const user = app.globalData.currentUser;
     const db = wx.cloud.database();
-    const { isEdit, activityId, name, location, date, startTime, endTime, organizer, checkinRadius, enableLocationCheck, enableScanConfirm, requireSignature, secureMode, confirmItems } = this.data;
+    const { isEdit, activityId, name, location, date, startTime, endTime, organizer, checkinRadius, enableLocationCheck, enableScanConfirm, requireSignature, requireGame, secureMode, confirmItems } = this.data;
     // 关闭位置签到时不保存经纬度
     const latitude = enableLocationCheck ? this.data.latitude : null;
     const longitude = enableLocationCheck ? this.data.longitude : null;
@@ -394,6 +402,7 @@ Page({
           participantStaffIds: participantStaffIds,
           enableScanConfirm: !!enableScanConfirm,
           requireSignature: !!requireSignature,
+          requireGame: !!requireGame,
           secureMode: !!secureMode,
           confirmItems: validConfirmItems,
           remainingCounts,
@@ -436,6 +445,7 @@ Page({
             participantStaffIds: participantStaffIds,
             enableScanConfirm: !!enableScanConfirm,
             requireSignature: !!requireSignature,
+            requireGame: !!requireGame,
             secureMode: !!secureMode,
             confirmItems: validConfirmItems,
             remainingCounts,

@@ -157,8 +157,10 @@ Page({
     return !!(passed && user && passed.staffId === user.staffId);
   },
 
-  // 同一登录会话内（globalData 标记）只拦截一次
+  // 同一登录会话内（globalData 标记）只拦截一次；活动关闭该选项则不拦截
   _needGentlemenGame() {
+    const activity = this.data.activity;
+    if (!activity || activity.requireGame === false) return false;
     if (!this._isTicketUser()) return false;
     return !this._isGamePassed(app.globalData.currentUser);
   },
