@@ -4,11 +4,248 @@
 //       通过 activityId 字段关联活动
 
 const cloud = require('wx-server-sdk');
+const fs = require('fs');
+const path = require('path');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
+const CST_OFFSET_MIN = 8 * 60;
+
+// 活动是否已结束：与小程序端 index/my-checkin 的 _getActivityStatus 规则保持一致
+function isActivityEnded(activity) {
+  if (!activity || !activity.date) return false;
+
+  const now = new Date(Date.now() + CST_OFFSET_MIN * 60000);
+  const todayStr = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`;
+  const currentMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+
+  const actDate = String(activity.date).replace(/-/g, '');
+  if (actDate < todayStr) return true;
+  if (actDate > todayStr) return false;
+
+  const [endH, endM] = String(activity.endTime || '23:59').split(':').map(Number);
+  const endMinutes = (isNaN(endH) ? 23 : endH) * 60 + (isNaN(endM) ? 59 : endM);
+  return currentMinutes > endMinutes;
+}
+
+// 券是否已随活动结束而失效（显式停用 或 活动时间已过）
+function isTicketClosedByActivity(activity) {
+  return !!(activity && (activity.ticketsRevoked || isActivityEnded(activity)));
+}
+
+// ===== 意向收集：统计与大屏展示 =====
+
+// 分页拉取活动的全部意向记录
+async function fetchVotes(actId) {
+  let all = [];
+  let skip = 0;
+  while (true) {
+    const { data } = await db.collection('votes')
+      .where({ activityId: actId })
+      .skip(skip)
+      .limit(100)
+      .get();
+    all = all.concat(data);
+    if (data.length < 100) break;
+    skip += 100;
+  }
+  return all;
+}
+
+// 按当前选项配置统计（忽略已不存在于选项中的旧选项）
+function tallyVotes(voteConfig, allVotes) {
+  const options = (voteConfig && voteConfig.options) || [];
+  const counts = {};
+  options.forEach(o => { counts[o.key] = 0; });
+  let validBallots = 0;
+  allVotes.forEach(b => {
+    const choices = (b.choices || []).filter(c => counts[c] !== undefined);
+    if (choices.length === 0) return;
+    validBallots++;
+    choices.forEach(c => { counts[c]++; });
+  });
+  const total = validBallots || 0;
+  return {
+    results: options.map(o => ({
+      key: o.key,
+      label: o.label,
+      count: counts[o.key],
+      pct: total > 0 ? Math.round(counts[o.key] / total * 100) : 0,
+    })),
+    votedCount: total,
+  };
+}
+
+// HTTP 访问服务的返回格式（带 CORS，供静态托管的 H5 大屏页调用）
+function httpJson(statusCode, payload) {
+  return {
+    statusCode,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Cache-Control': 'no-store',
+    },
+    body: JSON.stringify(payload),
+  };
+}
+
+// 大屏页面（与云函数一起打包，浏览器直接访问 HTTP 路径即可打开）
+let screenHtmlCache = null;
+function readScreenHtml() {
+  if (screenHtmlCache === null) {
+    try {
+      screenHtmlCache = fs.readFileSync(path.join(__dirname, 'screen.html'), 'utf8');
+    } catch (e) {
+      screenHtmlCache = '';
+    }
+  }
+  return screenHtmlCache;
+}
+
+function httpHtml(html) {
+  return {
+    statusCode: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+    body: html,
+  };
+}
+
+// 兼容不同网关版本：queryStringParameters / queryString / rawQueryString / path 上的查询串
+function getHttpQuery(event) {
+  const direct = event.queryStringParameters;
+  if (direct && typeof direct === 'object' && Object.keys(direct).length) return direct;
+
+  let raw = event.queryString || event.rawQueryString || '';
+  if (!raw && event.path && String(event.path).indexOf('?') >= 0) {
+    raw = String(event.path).slice(String(event.path).indexOf('?') + 1);
+  }
+  const out = {};
+  String(raw).replace(/^\?/, '').split('&').forEach(pair => {
+    if (!pair) return;
+    const idx = pair.indexOf('=');
+    const key = idx >= 0 ? pair.slice(0, idx) : pair;
+    const value = idx >= 0 ? pair.slice(idx + 1) : '';
+    try {
+      out[decodeURIComponent(key)] = decodeURIComponent(value);
+    } catch (e) {
+      out[key] = value;
+    }
+  });
+  return out;
+}
+
+// 读取请求体里的 activityId（POST 兼容）
+function getBodyActivityId(event) {
+  if (!event.body) return '';
+  try {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+    const body = JSON.parse(raw || '{}');
+    return body.activityId || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+// 未指定活动时：列出所有开启意向收集的活动，供大屏页选择（避免手工填 _id 出错）
+async function listVoteActivities() {
+  let res;
+  try {
+    res = await db.collection('activities').orderBy('createdAt', 'desc').limit(50).get();
+  } catch (e) {
+    res = await db.collection('activities').limit(50).get();
+  }
+  const activities = (res.data || [])
+    .filter(a => a.vote && a.vote.enabled)
+    .map(a => ({
+      id: a._id,
+      name: a.name || '',
+      date: a.date || '',
+      voteTitle: (a.vote && a.vote.title) || '',
+      status: (a.vote && a.vote.status) || 'pending',
+    }));
+  if (!activities.length) {
+    return { success: false, mode: 'list', error: '该环境还没有开启「意向收集」的活动' };
+  }
+  return { success: true, mode: 'list', activities };
+}
+
+// 大屏数据接口：只返回聚合统计，不含任何个人信息
+// 用法：浏览器打开 → 返回大屏页面；页面内 fetch 带 activityId → 返回 JSON；不带 → 返回活动列表
+async function handleScreenHttp(event) {
+  if (event.httpMethod === 'OPTIONS') return httpJson(200, {});
+
+  const qs = getHttpQuery(event);
+  const headers = event.headers || {};
+  const accept = String(headers.accept || headers.Accept || '');
+  const wantsHtml = accept.indexOf('text/html') >= 0 || qs.view === '1';
+
+  if ((event.httpMethod || 'GET') === 'GET' && wantsHtml) {
+    const html = readScreenHtml();
+    if (!html) return httpJson(500, { success: false, error: '大屏页面文件缺失' });
+    return httpHtml(html);
+  }
+
+  const activityId = qs.activityId || qs.id || getBodyActivityId(event);
+
+  if (!activityId) {
+    try {
+      return httpJson(200, await listVoteActivities());
+    } catch (e) {
+      return httpJson(200, { success: false, mode: 'list', error: e.message });
+    }
+  }
+
+  let act;
+  try {
+    act = await db.collection('activities').doc(String(activityId)).get();
+  } catch (e) {
+    return httpJson(200, { success: false, needActivity: true, error: '活动不存在或已被删除，请重新选择活动' });
+  }
+
+  try {
+    const activity = (act && act.data) || {};
+    const voteConfig = activity.vote;
+    if (!voteConfig || !voteConfig.enabled) {
+      return httpJson(200, { success: false, needActivity: true, error: '该活动未开启意向收集，请重新选择活动' });
+    }
+
+    const allVotes = await fetchVotes(activityId);
+    const { results, votedCount } = tallyVotes(voteConfig, allVotes);
+
+    return httpJson(200, {
+      success: true,
+      serverTime: Date.now(),
+      activity: { name: activity.name || '', date: activity.date || '', location: activity.location || '' },
+      vote: {
+        title: voteConfig.title || '',
+        type: voteConfig.type || 'single',
+        options: voteConfig.options || [],
+        minChoices: voteConfig.minChoices,
+        maxChoices: voteConfig.maxChoices,
+        status: voteConfig.status || 'pending',
+        startedAt: voteConfig.startedAt || '',
+        endedAt: voteConfig.endedAt || '',
+      },
+      votedCount,
+      results,
+    });
+  } catch (err) {
+    return httpJson(200, { success: false, error: err.message });
+  }
+}
+
 exports.main = async (event) => {
+  // 云开发「HTTP 访问服务」入口：供大屏 H5 轮询拉取统计
+  if (event.httpMethod && !event.action) {
+    return handleScreenHttp(event);
+  }
+
   const { action, activityId, participants, staffIds, staffId, name, dept, participantId, checked, checkedAt, signatureFileId, voterId } = event;
 
   if (action === 'loginByTicket') {
@@ -24,16 +261,24 @@ exports.main = async (event) => {
       const tRes = await db.collection('tickets').where({ ticketNo }).limit(1).get();
       const ticket = tRes.data && tRes.data[0];
       if (!ticket) return { success: false, error: '入场券无效，请核对后重试' };
-      if (ticket.revoked) return { success: false, error: '该入场券已作废' };
       if (!ticket.activityId) return { success: false, error: '入场券未绑定活动' };
 
       let activityName = '';
+      let activity = null;
       try {
         const aRes = await db.collection('activities').doc(ticket.activityId).get();
-        activityName = (aRes.data && aRes.data.name) || '';
+        activity = aRes.data;
+        activityName = (activity && activity.name) || '';
       } catch (e) {
         return { success: false, error: '绑定的活动不存在或已删除' };
       }
+
+      // 活动已结束（显式停用或已过结束时间）→ 该活动全部券失效
+      if (isTicketClosedByActivity(activity)) {
+        return { success: false, error: '活动已结束，入场券已失效' };
+      }
+      // 单张券被单独作废
+      if (ticket.revoked) return { success: false, error: '该入场券已作废' };
 
       return {
         success: true,
@@ -396,6 +641,56 @@ exports.main = async (event) => {
     return null;
   }
 
+  if (action === 'revokeActivityTickets') {
+    // 显式停用某活动的全部入场券（活动结束后兜底/提前封券）
+    // 参数：activityId
+    // 返回：{ success, revokedCount }
+    try {
+      let activity = null;
+      try {
+        const aRes = await db.collection('activities').doc(activityId).get();
+        activity = aRes.data;
+      } catch (e) {
+        activity = null;
+      }
+      if (!activity) return { success: false, error: '活动不存在或已删除' };
+
+      // 逐张置为作废（已作废的跳过，不重复写）
+      let revokedCount = 0;
+      let skip = 0;
+      while (true) {
+        const { data } = await db.collection('tickets')
+          .where({ activityId })
+          .skip(skip)
+          .limit(100)
+          .get();
+
+        const pending = data.filter(t => !t.revoked);
+        for (const t of pending) {
+          await db.collection('tickets').doc(t._id).update({
+            data: { revoked: true, revokedAt: db.serverDate() },
+          });
+          revokedCount += 1;
+        }
+
+        if (data.length < 100) break;
+        skip += 100;
+      }
+
+      // 活动侧打标，保证之后新生成的券在登录时同样被判定为失效
+      await db.collection('activities').doc(activityId).update({
+        data: {
+          ticketsRevoked: true,
+          ticketsRevokedAt: db.serverDate(),
+        },
+      });
+
+      return { success: true, revokedCount };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
   if (action === 'generateTickets') {
     // 为活动批量生成入场券，同时预建参与者记录（作为应到人员）
     // 参数：activityId, count(默认10,上限200), prefix(可选字母)
@@ -490,7 +785,15 @@ exports.main = async (event) => {
         checked: !!(pMap[t.ticketNo] && pMap[t.ticketNo].checked),
         checkedAt: (pMap[t.ticketNo] && pMap[t.ticketNo].checkedAt) || '',
       }));
-      return { success: true, tickets: list, total: list.length };
+
+      // 活动级停用标记：面板据此提示"已全部停用"
+      let ticketsRevoked = false;
+      try {
+        const aRes = await db.collection('activities').doc(activityId).get();
+        ticketsRevoked = !!(aRes.data && (aRes.data.ticketsRevoked || isActivityEnded(aRes.data)));
+      } catch (e) {}
+
+      return { success: true, tickets: list, total: list.length, ticketsRevoked };
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -936,47 +1239,6 @@ exports.main = async (event) => {
     return `${String(chinaHours).padStart(2, '0')}:${String(chinaMinutes).padStart(2, '0')}`;
   }
 
-  // 分页拉取活动的全部意向记录
-  async function fetchVotes(actId) {
-    let all = [];
-    let skip = 0;
-    while (true) {
-      const { data } = await db.collection('votes')
-        .where({ activityId: actId })
-        .skip(skip)
-        .limit(100)
-        .get();
-      all = all.concat(data);
-      if (data.length < 100) break;
-      skip += 100;
-    }
-    return all;
-  }
-
-  // 按当前选项配置统计（忽略已不存在于选项中的旧选项）
-  function tallyVotes(voteConfig, allVotes) {
-    const options = (voteConfig && voteConfig.options) || [];
-    const counts = {};
-    options.forEach(o => { counts[o.key] = 0; });
-    let validBallots = 0;
-    allVotes.forEach(b => {
-      const choices = (b.choices || []).filter(c => counts[c] !== undefined);
-      if (choices.length === 0) return;
-      validBallots++;
-      choices.forEach(c => { counts[c]++; });
-    });
-    const total = validBallots || 0;
-    return {
-      results: options.map(o => ({
-        key: o.key,
-        label: o.label,
-        count: counts[o.key],
-        pct: total > 0 ? Math.round(counts[o.key] / total * 100) : 0,
-      })),
-      votedCount: total,
-    };
-  }
-
   if (action === 'getVoteData') {
     // 获取收集配置/实时统计/本人选择
     // 参数：activityId，voterId 可选（传了才查本人选择）
@@ -998,6 +1260,7 @@ exports.main = async (event) => {
 
       return {
         success: true,
+        activityName: (act.data && act.data.name) || '',
         vote: {
           title: voteConfig.title || '',
           type: voteConfig.type || 'single',

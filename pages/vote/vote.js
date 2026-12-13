@@ -31,6 +31,11 @@ Page({
       this.activityId = app.globalData.pendingActivityId;
       delete app.globalData.pendingActivityId;
       if (this._checkLogin()) this.loadData();
+      return;
+    }
+    // 券用户从后台返回投票页：复验券是否仍有效
+    if (this.activityId && app.globalData.currentUser && app.globalData.currentUser.isTicket) {
+      app.guardTicketSession();
     }
   },
 
@@ -49,6 +54,8 @@ Page({
 
   async loadData() {
     if (!this.activityId) return;
+    // 券用户：进入投票页时向服务端复验，券作废/活动结束则清会话并回登录页
+    if (!(await app.guardTicketSession())) return;
     this.setData({ loading: true, loadError: '' });
     const user = app.globalData.currentUser;
     try {

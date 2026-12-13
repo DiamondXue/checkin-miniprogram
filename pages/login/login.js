@@ -14,7 +14,9 @@ Page({
     restoring: true,
   },
 
-  onLoad() {
+  onLoad(options) {
+    // 由关键页面/冷启动校验失败跳回时携带具体原因（券作废 / 活动已结束）
+    this.loginReason = options && options.reason ? decodeURIComponent(options.reason) : '';
     this.restoreSession();
   },
 
@@ -31,11 +33,12 @@ Page({
 
       let errorMsg = '';
       if (hadSession) {
-        // 会话已失效（工号被删除 / 入场券作废）时会清理本地；否则多为网络异常
-        errorMsg = app.globalData.session
-          ? '登录状态校验失败，请检查网络后重试'
-          : '登录状态已失效，请重新登录';
+        // 会话失效（工号被删除 / 券作废 / 活动已结束）时用服务端给出的具体原因
+        errorMsg = (app.globalData.sessionError && app.globalData.sessionError.message)
+          || '登录状态已失效，请重新登录';
       }
+      // 从失效页面跳回时，即使用户没有本地会话也要展示原因
+      if (!errorMsg) errorMsg = this.loginReason || '';
       this.setData({ restoring: false, errorMsg });
     } catch (err) {
       console.error('恢复登录态失败', err);
@@ -199,7 +202,13 @@ Page({
       // 券校验通过后，再由服务端确认会话并取回可信用户信息（roles 不在本地拼装）
       const user = await app.verifySession(ticketNo);
       if (!user || !user.isTicket) {
-        this.setData({ inputError: true, errorMsg: '入场券无效，请核对后重试', loading: false });
+        // 区分"券已作废""活动已结束，入场券失效"，不退化成笼统的网络错误
+        const sessionError = app.globalData.sessionError;
+        this.setData({
+          inputError: true,
+          errorMsg: (sessionError && sessionError.message) || '入场券无效，请核对后重试',
+          loading: false,
+        });
         return;
       }
 

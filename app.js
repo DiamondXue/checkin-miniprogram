@@ -6,6 +6,7 @@ App({
     currentUser: null,  // { staffId, name, dept, roles, isTicket, activityId }，仅由服务端校验后写入
     session: null,      // 本地只保存身份标识 { staffId, activityId }，不含 roles/name/dept
     sessionPromise: null,
+    sessionError: null, // 最近一次校验失败原因 { code, message, invalid }
     pendingActivityId: null,  // 登录后待跳转的活动ID
     cloudEnvId: 'cloud1-d9gq1b47d1a6184ac',
   },
@@ -80,18 +81,50 @@ App({
       const result = (res && res.result) || {};
 
       if (!result.success || !result.user) {
-        // 工号已被删除 / 入场券已作废：清除本地登录态
+        // 工号已被删除 / 入场券已作废 / 活动已结束：记录原因并清除本地登录态
+        this.globalData.sessionError = {
+          code: result.code || 'SESSION_INVALID',
+          message: result.error || '登录状态已失效，请重新登录',
+          invalid: true,
+        };
         this.clearSession();
         return null;
       }
 
+      this.globalData.sessionError = null;
       return this.applyUser(result.user);
     } catch (err) {
       // 网络异常等临时失败：保留身份标识，但不写入 currentUser，也不放行任何权限
       console.error('登录态校验失败', err);
+      this.globalData.sessionError = {
+        code: 'NETWORK_ERROR',
+        message: '登录状态校验失败，请检查网络后重试',
+        invalid: false,
+      };
       this.globalData.sessionPromise = null;
       return null;
     }
+  },
+
+  // 关键页面（签到页 / 投票页）进入时校验券会话
+  // 仅对入场券用户发起校验；失效则清除本地会话并回登录页
+  // 返回 true = 放行，false = 已登出并跳转
+  async guardTicketSession() {
+    const user = this.globalData.currentUser;
+    if (!user || !user.isTicket) return true;
+
+    const fresh = await this._verifySession(user.staffId);
+    if (fresh) return true;
+
+    const err = this.globalData.sessionError || {};
+    // 网络异常不登出，避免现场网络抖动把券用户踢下线
+    if (!err.invalid) return true;
+
+    this.clearSession();
+    this.globalData.pendingActivityId = null;
+    const reason = encodeURIComponent(err.message || '入场券已失效');
+    wx.reLaunch({ url: `/pages/login/login?reason=${reason}` });
+    return false;
   },
 
   // 写入服务端返回的可信用户信息；本地只持久化身份标识

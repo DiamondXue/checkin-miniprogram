@@ -1,0 +1,11 @@
+{
+  "envId": "cloud1-d9gq1b47d1a6184ac",
+  "gateway": {
+    "routes": [
+      {
+        "path": "/voteScreen",
+        "target": "function:createActivity"
+      }
+    ]
+  }
+}

@@ -40,6 +40,8 @@ Page({
     ticketBatchMode: false,
     selectedTickets: {},   // { ticketId: ticketNo }
     selectedTicketsCount: 0,
+    ticketsRevoked: false, // 该活动入场券是否已全部停用（含活动已结束）
+    revokingTickets: false,
     // 意向收集管理
     showVotePanel: false,
     voteData: null,        // { vote, votedCount, results }
@@ -379,11 +381,48 @@ Page({
         data: { action: 'getTickets', activityId: this.activityId },
       });
       if (res.result.success) {
-        this.setData({ ticketList: res.result.tickets || [] });
+        this.setData({
+          ticketList: res.result.tickets || [],
+          ticketsRevoked: !!res.result.ticketsRevoked,
+        });
       }
     } catch (e) {
       wx.showToast({ title: '加载失败', icon: 'none' });
     }
+  },
+
+  // 一次性停用该活动全部入场券（已登录的券用户会在下次进入页面/冷启动时被登出）
+  doRevokeAllTickets() {
+    if (this.data.revokingTickets || this.data.ticketsRevoked) return;
+
+    wx.showModal({
+      title: '停用全部入场券',
+      content: '停用后该活动所有入场券将无法登录，已登录的券用户会在下次进入页面时被登出。员工工号登录不受影响，确认停用？',
+      confirmText: '确认停用',
+      confirmColor: '#EF4444',
+      success: async (r) => {
+        if (!r.confirm) return;
+        this.setData({ revokingTickets: true });
+        wx.showLoading({ title: '停用中…', mask: true });
+        try {
+          const res = await wx.cloud.callFunction({
+            name: 'createActivity',
+            data: { action: 'revokeActivityTickets', activityId: this.activityId },
+          });
+          wx.hideLoading();
+          if (!res.result.success) throw new Error(res.result.error);
+
+          wx.showToast({ title: `已停用 ${res.result.revokedCount} 张券`, icon: 'success' });
+          this.setData({ selectedTickets: {}, selectedTicketsCount: 0, ticketBatchMode: false });
+          await this.loadTickets();
+        } catch (e) {
+          wx.hideLoading();
+          wx.showToast({ title: (e && e.message) || '停用失败', icon: 'none' });
+        } finally {
+          this.setData({ revokingTickets: false });
+        }
+      },
+    });
   },
 
   onTicketCountInput(e) {
@@ -561,6 +600,12 @@ Page({
       wx.showToast({ title: '加载收集失败', icon: 'none' });
     }
     this.setData({ voteLoading: false });
+  },
+
+  // 打开意向收集大屏页（投屏展示用）
+  goVoteScreen() {
+    if (!this.activityId) return;
+    wx.navigateTo({ url: `/pages/vote-screen/vote-screen?id=${this.activityId}` });
   },
 
   doSetVoteStatus(e) {

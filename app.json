@@ -8,7 +8,8 @@
     "pages/my-qrcode/my-qrcode",
     "pages/scan-confirm/scan-confirm",
     "pages/create-activity/create-activity",
-    "pages/vote/vote"
+    "pages/vote/vote",
+    "pages/vote-screen/vote-screen"
   ],
   "window": {
     "backgroundTextStyle": "dark",

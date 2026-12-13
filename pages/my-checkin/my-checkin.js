@@ -66,6 +66,8 @@ Page({
 
   async loadActivity() {
     if (!this._checkLogin()) return;
+    // 券用户：进入签到页时向服务端复验，券作废/活动结束则清会话并回登录页
+    if (!(await app.guardTicketSession())) return;
     const db = wx.cloud.database();
     const user = app.globalData.currentUser;
 

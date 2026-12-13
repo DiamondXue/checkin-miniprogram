@@ -167,6 +167,11 @@
           {{ticketGenerating ? '生成中…' : '生成'}}
         </button>
       </view>
+      <!-- 全部停用：活动结束后可一键让该活动所有券失效 -->
+      <view class="ticket-revoke-row">
+        <text class="ticket-revoke-hint" wx:if="{{ticketsRevoked}}">该活动入场券已全部停用</text>
+        <text class="ticket-revoke-btn" wx:elif="{{ticketList.length > 0 && !revokingTickets}}" bindtap="doRevokeAllTickets">停用全部券</text>
+      </view>
       <!-- 券号列表工具栏 -->
       <view class="ticket-list-toolbar" wx:if="{{ticketList.length > 0}}">
         <text class="ticket-list-summary">共 {{ticketList.length}} 张{{ticketBatchMode ? '，已选 ' + selectedTicketsCount : ''}}</text>
@@ -252,6 +257,13 @@
 
         <view class="vote-action-row" wx:if="{{voteData.vote.status === 'ended'}}">
           <button class="vote-reset-btn" bindtap="doResetVote" disabled="{{voteActing}}">重置收集</button>
+        </view>
+
+        <!-- 大屏展示入口 -->
+        <view class="vote-screen-entry" bindtap="goVoteScreen">
+          <text class="vote-screen-icon">📺</text>
+          <text class="vote-screen-text">大屏展示（投屏实时结果）</text>
+          <text class="vote-screen-arrow">›</text>
         </view>
 
         <!-- 实时结果 -->

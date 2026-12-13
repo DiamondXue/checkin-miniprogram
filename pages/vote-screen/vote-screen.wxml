@@ -1,0 +1,63 @@
+<!-- 意向收集大屏（备用投屏方案） -->
+<view class="screen">
+  <view class="glow glow-a"></view>
+  <view class="glow glow-b"></view>
+
+  <!-- 加载失败 -->
+  <view wx:if="{{error}}" class="screen-state">
+    <text class="state-icon">📺</text>
+    <text class="state-title">{{error}}</text>
+    <button class="state-btn" bindtap="onRetry">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <!-- 头部 -->
+    <view class="hd">
+      <view class="hd-left">
+        <text class="kicker">{{vote.status === 'ended' ? '意向收集 · 最终结果' : '意向收集 · 实时结果'}}</text>
+        <text class="screen-title">{{vote.title || '加载中…'}}</text>
+        <text class="screen-meta" wx:if="{{metaText}}">{{metaText}}</text>
+      </view>
+      <view class="hd-right">
+        <view class="pill pill-{{vote.status}}">
+          <view class="pill-dot"></view>
+          <text>{{statusText}}</text>
+        </view>
+        <view class="counter">
+          <text class="counter-num">{{votedCount}}</text>
+          <text class="counter-unit">人已提交</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 榜单 -->
+    <view class="rows">
+      <view
+        wx:for="{{results}}"
+        wx:key="key"
+        class="row {{item.visible ? 'row-in' : ''}} {{item.leader ? 'row-leader' : ''}} {{item.winner ? 'row-winner' : ''}}"
+      >
+        <view class="row-head">
+          <text class="rank {{item.winner ? 'rank-gold' : ''}}">{{item.rank}}</text>
+          <text class="crown" wx:if="{{item.leader || item.winner}}">👑</text>
+          <text class="row-label">{{item.label}}</text>
+          <text class="row-delta" wx:if="{{item.delta}}">{{item.delta}}</text>
+          <view class="row-nums">
+            <text class="num">{{item.count}}</text>
+            <text class="num-unit">人</text>
+            <text class="pct">{{item.pct}}%</text>
+          </view>
+        </view>
+        <view class="track">
+          <view class="fill" style="width: {{item.visible ? item.w : 0}}%"></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部 -->
+    <view class="ft">
+      <text class="ft-hint">{{hintText}}</text>
+      <text class="ft-updated">{{updatedAt}}</text>
+    </view>
+  </block>
+</view>
