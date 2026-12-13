@@ -21,3 +21,6 @@ preview/
 # Temp
 *.log
 tmp/
+
+# Agent tooling
+.trae/attachments/
